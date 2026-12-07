@@ -267,16 +267,31 @@ isTmuxSession() {
 }
 
 # Fast-forward pull a checkout that is expected to sit on a given branch.
-#   _pullRepoOnBranch <repo-path> <branch>
+#   _pullRepoOnBranch <repo-path> [branch]
+# With no branch, the remote's default branch (origin/HEAD) is expected.
 # Returns 0 if pulled, 1 on failure (missing repo, wrong branch and the user declined
 # or there is no terminal to ask, or the pull is not a clean fast-forward), and 2 if the
-# user chose to skip a repo that is not on <branch>. Callers treat 2 as "carry on".
+# user chose to skip a repo that is not on the expected branch. Callers treat 2 as
+# "carry on".
 _pullRepoOnBranch() {
     local repo="$1" want="$2" branch
 
     if [ ! -d "$repo/.git" ]; then
         echo "_pullRepoOnBranch: $repo is not a git checkout" >&2
         return 1
+    fi
+
+    if [ -z "$want" ]; then
+        want=$(git -C "$repo" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)
+        if [ -z "$want" ]; then
+            git -C "$repo" remote set-head origin -a >/dev/null 2>&1
+            want=$(git -C "$repo" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)
+        fi
+        want="${want#origin/}"
+        if [ -z "$want" ]; then
+            echo "_pullRepoOnBranch: cannot work out the default branch of $repo" >&2
+            return 1
+        fi
     fi
 
     branch=$(git -C "$repo" branch --show-current) || return 1
@@ -298,20 +313,26 @@ _pullRepoOnBranch() {
     }
 }
 
+# Clone <dir> from <url> if missing, otherwise pull it via _pullRepoOnBranch (so it must be
+# on its default branch, or the user is asked). Returns 1 if the clone or pull failed; a
+# skip chosen by the user counts as success.
 # Assumes the caller has already confirmed internet availability
 # (see getLatestPackages), so this doesn't re-ping per invocation.
 getLatestFromGit() {
+    local rc=0
     if [ ! -d "$1" ]; then
         echo "-------GIT Clone------"
         echo $2
-        git clone --depth 1 $2 $1
+        git clone --depth 1 $2 $1 || rc=1
     else
         echo "-------GIT Pull-------"
         echo $2
-        git -C $1 pull
+        _pullRepoOnBranch "$1"; rc=$?
+        [ $rc -eq 2 ] && rc=0
     fi
 
     echo "----------------------"
+    return $rc
 }
 
 dockerCleanContainers(){
