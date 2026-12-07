@@ -229,9 +229,12 @@ updateMachine() {
 
     # 1. Pull the dotfiles repos themselves so we provision from the latest source.
     echo "==> Pulling dotfiles repos"
-    git -C "$DOTFILES" pull --ff-only
+    local rc
+    _pullRepoOnBranch "$DOTFILES" master; rc=$?
+    [ $rc -eq 1 ] && return 1
     if [ -d "$DOTFILES_WD/.git" ]; then
-        git -C "$DOTFILES_WD" pull --ff-only
+        _pullRepoOnBranch "$DOTFILES_WD" master; rc=$?
+        [ $rc -eq 1 ] && return 1
     fi
 
     # 2. Upgrade packages / plugins / runtimes (updateMachine owns the Ansible runs,
@@ -249,7 +252,7 @@ updateMachine() {
     # 4. Work laptop only: workday tool repos, CLIs, and overlay playbook.
     if [ -d "$DOTFILES_WD" ] && command -v getLatestPackagesWD >/dev/null 2>&1; then
         echo "==> Updating workday overlay"
-        getLatestPackagesWD
+        getLatestPackagesWD || { echo "updateMachine: workday overlay failed" >&2; return 1; }
     fi
 
     echo "==> updateMachine complete"
@@ -261,6 +264,38 @@ isInternetAvailable() {
 
 isTmuxSession() {
     [ "$TERM_PROGRAM" = "tmux" ]
+}
+
+# Fast-forward pull a checkout that is expected to sit on a given branch.
+#   _pullRepoOnBranch <repo-path> <branch>
+# Returns 0 if pulled, 1 on failure (missing repo, wrong branch and the user declined
+# or there is no terminal to ask, or the pull is not a clean fast-forward), and 2 if the
+# user chose to skip a repo that is not on <branch>. Callers treat 2 as "carry on".
+_pullRepoOnBranch() {
+    local repo="$1" want="$2" branch
+
+    if [ ! -d "$repo/.git" ]; then
+        echo "_pullRepoOnBranch: $repo is not a git checkout" >&2
+        return 1
+    fi
+
+    branch=$(git -C "$repo" branch --show-current) || return 1
+    if [ "$branch" != "$want" ]; then
+        echo "$repo is on '${branch:-detached HEAD}', not $want." >&2
+        # Non-interactive runs can't ask, so they fail rather than silently skip.
+        [ -t 0 ] || return 1
+        if read -q "?Skip updating it and continue? [y/N] "; then
+            echo
+            return 2
+        fi
+        echo
+        return 1
+    fi
+
+    git -C "$repo" pull --ff-only || {
+        echo "_pullRepoOnBranch: git pull --ff-only failed in $repo" >&2
+        return 1
+    }
 }
 
 # Assumes the caller has already confirmed internet availability
