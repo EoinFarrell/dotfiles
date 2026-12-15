@@ -1,5 +1,5 @@
 diff --git a/ADR-FORMAT.md b/ADR-FORMAT.md
-index d7e61f3..67a9bb6 100644
+index 274ca5e..09c878f 100644
 --- a/ADR-FORMAT.md
 +++ b/ADR-FORMAT.md
 @@ -1,8 +1,8 @@
@@ -13,14 +13,12 @@ index d7e61f3..67a9bb6 100644
  
  ## Template
  
-@@ -18,13 +18,13 @@ That's it. An ADR can be a single paragraph. The value is in recording *that* a
+@@ -23,11 +23,11 @@ Only include these when they add genuine value. Most ADRs won't need them.
  
- Only include these when they add genuine value. Most ADRs won't need them.
+ ## When a decision changes
  
--- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`): useful when decisions are revisited
-+- **Status** line (`proposed | accepted | deprecated | superseded by #N`): useful when decisions are revisited. When an ADR is superseded or deprecated, comment on its issue and close it; keep open the ones still in force.
- - **Considered Options**: only when the rejected alternatives are worth remembering
- - **Consequences**: only when non-obvious downstream effects need to be called out
+-The code says _what_ the app does, and stays the source of truth for it. An ADR adds _why_. When the code moves on from an ADR, write a new ADR for the new decision, list the old approach in its Considered Options ("we did this, and dropped it, because..."), and delete the old ADR. Git keeps it. Also delete any ADR that fails the bar below.
++The code says _what_ the app does, and stays the source of truth for it. An ADR adds _why_. When the code moves on from an ADR, write a new ADR for the new decision, list the old approach in its Considered Options ("we did this, and dropped it, because..."), and link the old ADR (as `#N`, or by filename for an older `docs/adr/` file). Then comment on the old ADR's issue saying what replaced it, and close it; the closed issue keeps it. Also close any ADR that fails the bar below. Keep open only the ADRs still in force. An older ADR under `docs/adr/` that the code has moved on from, or that fails the bar, is deleted instead; git keeps it.
  
  ## Numbering
  
@@ -30,10 +28,10 @@ index d7e61f3..67a9bb6 100644
  ## When to offer an ADR
  
 diff --git a/SKILL.md b/SKILL.md
-index a4438c6..427a0f2 100644
+index 310b16e..c56ae3e 100644
 --- a/SKILL.md
 +++ b/SKILL.md
-@@ -14,30 +14,26 @@ Most repos have a single context:
+@@ -14,30 +14,26 @@ Most repos have a single [bounded context](https://martinfowler.com/bliki/Bounde
  ```
  /
  ├── GLOSSARY.md
