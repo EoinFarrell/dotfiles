@@ -47,8 +47,16 @@ copylast() {
     fi
 
     local text
-    text=$(tmux capture-pane -p -J -S - -L -F | awk -v hdr="$header" -v skip="$skip" -v oldest="$oldest" -v newest="$newest" '
-        { n++; flags[n] = $2; sub(/^[0-9]+ [^ ]+ ?/, ""); txt[n] = $0 }
+    text=$(tmux capture-pane -p -S - -L -F | awk -v hdr="$header" -v skip="$skip" -v oldest="$oldest" -v newest="$newest" '
+        # No capture-pane -J: it leaves the "N flags " prefix of each wrapped row inline,
+        # which leaks into the text and buries the P flag (it sits on the last row
+        # of a wrapped command line). Join rows here instead, using the W flag.
+        {
+            f = $2; sub(/^[0-9]+ [^ ]+ ?/, "")
+            if (!cont) { n++; flags[n] = ""; txt[n] = "" }
+            flags[n] = flags[n] f; txt[n] = txt[n] $0
+            cont = (f ~ /W/)
+        }
         END {
             # Only real commands carry a P flag (it is emitted from preexec), so
             # the last P line is copylast itself and the ones before it are the
