@@ -115,6 +115,36 @@
         {{ (ansible_facts['env']['HOME'] ~ '/Library/Application Support/tealdeer/pages')
            if ansible_facts['os_family'] == 'Darwin'
            else (ansible_facts['env']['HOME'] ~ '/.local/share/tealdeer/pages') }}
+  # Personal skills (Agents #26): Eoin's own skills live in their own repo and are
+  # rendered per consumer there (`scripts/render.py`). The laptops take the
+  # `laptop` tree and link it like the prefixed upstream ones below; the Hermes
+  # container renders its own `hermes/<profile>` trees and never reads this
+  # checkout, so a skill edit no longer redeploys the agent.
+  - name: Ensure the personal repos directory exists
+    ansible.builtin.file:
+      path: ~/Code/personal
+      state: directory
+  - name: Clone or update personal skills
+    ansible.builtin.git:
+      repo: "https://github.com/EoinFarrell/skills.git"
+      dest: ~/Code/personal/skills
+      version: main
+      update: true
+  - name: Render personal skills for the laptops
+    ansible.builtin.command:
+      argv:
+        - "{{ ansible_playbook_python }}"
+        - "{{ ansible_facts['env']['HOME'] }}/Code/personal/skills/scripts/render.py"
+    register: _render_personal_skills
+    changed_when: false
+  - name: Add rendered personal skills to the link set
+    ansible.builtin.set_fact:
+      claude_dotfile_links: "{{ claude_dotfile_links | default([]) + [
+        {'src': item, 'dest': '~/.claude/skills/' + (item | basename)},
+        {'src': item, 'dest': '~/.agents/skills/' + (item | basename)}] }}"
+    loop: "{{ query('fileglob', ansible_facts['env']['HOME'] + '/Code/personal/skills/rendered/laptop/*') }}"
+    loop_control:
+      label: "{{ item | basename }}"
   # Folded in from the formerly-orphaned claude.yaml (Phase 3b). Uses
   # prune_unmanaged since ~/.claude/skills and ~/.agents/skills exist only
   # to hold these managed symlinks — unlike personal_dotfile_links' targets,
