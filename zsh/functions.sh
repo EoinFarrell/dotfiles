@@ -19,8 +19,14 @@
 _ensureBrewGlibcLocale() {
     local brew_locale=/home/linuxbrew/.linuxbrew/opt/glibc/lib/locale
     [ -d "${brew_locale%/locale}" ] || return 0            # glibc keg not installed
-    [ -e "$brew_locale" ] || [ -L "$brew_locale" ] && return 0   # already linked/populated
+    [ -L "$brew_locale" ] && return 0                      # already linked
+    # A *populated* dir is fine; an empty one is what `brew upgrade glibc` leaves
+    # behind, and `-e` alone treats it as done — which is how a glibc upgrade
+    # used to reach ansible with setlocale() broken (apt: "unsupported locale
+    # setting"). Empty means replace it with the link.
+    [ -d "$brew_locale" ] && [ -n "$(ls -A "$brew_locale" 2>/dev/null)" ] && return 0
     [ -d /usr/lib/locale ] || return 0
+    [ -d "$brew_locale" ] && rm -rf "$brew_locale"         # empty, just checked
     if ln -s /usr/lib/locale "$brew_locale" 2>/dev/null; then
         echo "Linked Homebrew glibc locale dir -> /usr/lib/locale"
     fi
@@ -37,6 +43,11 @@ _ensureBrewGlibcLocale() {
 # Skipped when sudo is already passwordless, and on macOS where nothing
 # becomes.
 _ansibleProvision() {
+    # Re-check immediately before ansible starts: the caller may have just run
+    # `brew upgrade glibc` (updateMachine step 2), which empties the locale dir
+    # after the earlier check in step 0 had already passed. Ansible is a brew
+    # binary, so this is the last cheap gate before apt fails on setlocale.
+    _ensureBrewGlibcLocale
     local -a cmd=(
         ansible-playbook --connection=local
         --inventory 127.0.0.1, --limit 127.0.0.1
@@ -205,6 +216,7 @@ getLatestPackages() {
         _updateBrew
 
         if [ $skip_ansible -eq 0 ]; then
+            _ensureBrewGlibcLocale   # a brew upgrade above may have wiped it again
             ansible-playbook --connection=local --inventory 127.0.0.1, --limit 127.0.0.1 $DOTFILES/ansible/git_setup.yaml
         fi
     else
