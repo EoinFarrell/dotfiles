@@ -13,3 +13,7 @@
 **Skill overlay** — a unified diff, keyed by a skill's destination symlink basename (e.g. `claude/skill-overlays/tdd.patch`), that patches an upstream skill directory's content before it's linked. A skill with no overlay file present is symlinked straight from its upstream clone, unchanged. Root-repo overlays cover personal tweaks; the satellite repo can define its own overlay of the same name, which wins outright over the root's overlay for that skill (no stacking) — see [[0003-skill-overlays-for-upstream-claude-skills]].
 
 **Materialized skill** — the result of applying a skill overlay to an upstream skill directory, written to a build directory outside any git repo (`~/Code/claude/.build/<skill-name>/`), which is what actually gets symlinked into `~/.claude/skills` / `~/.agents/skills` in the overlay case.
+
+**Personal skill** — a skill Eoin authored, as opposed to one cloned from an upstream repo. Kept in `EoinFarrell/skills` (private), cloned to `~/Code/personal/skills`, with `targets:`/`agents:` frontmatter that says who may load it. A needed change is a PR there, never an edit to the clone.
+
+**Target** — where a personal skill may appear, declared in its frontmatter: `laptop` (this repo's machines) or `hermes` (the container, narrowed further by `agents:`). `scripts/render.py` in the skills repo turns `skills/` into `rendered/laptop/` and `rendered/hermes/<profile>/`; the playbook links `rendered/laptop/` here exactly as it links prefixed upstream skills. Both consumers pick up their rendered tree and never read the sources.
