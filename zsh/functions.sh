@@ -6,9 +6,9 @@
 # gated on `switch -v kubectl`, which had nothing to do with brew).
 
 # Homebrew on Linux ships its own glibc (nearly every formula depends on
-# it) but its locale dir, .../Cellar/glibc/<ver>/lib/locale, is empty — so
-# every brew-linked binary (python, ansible, tmux, ...) fails setlocale()
-# for ANY locale, even C.UTF-8. Point it at the system locale data.
+# it) but its locale dir, .../Cellar/glibc/<ver>/lib/locale, is empty or
+# missing C.utf8 — so brew-linked binaries (python, ansible, tmux, ...) fail
+# setlocale(). Point it at the system locale data.
 #
 # This can't live in the Ansible playbook: ansible itself is one of the
 # brew-linked binaries that won't start until the link exists. So it runs
@@ -20,12 +20,21 @@ _ensureBrewGlibcLocale() {
     local brew_locale=/home/linuxbrew/.linuxbrew/opt/glibc/lib/locale
     [ -d "${brew_locale%/locale}" ] || return 0            # glibc keg not installed
     [ -L "$brew_locale" ] && return 0                      # already linked
-    # A *populated* dir is fine; an empty one is what `brew upgrade glibc` leaves
-    # behind, and `-e` alone treats it as done — which is how a glibc upgrade
-    # used to reach ansible with setlocale() broken (apt: "unsupported locale
-    # setting"). Empty means replace it with the link.
-    [ -d "$brew_locale" ] && [ -n "$(ls -A "$brew_locale" 2>/dev/null)" ] && return 0
     [ -d /usr/lib/locale ] || return 0
+    # A *populated* dir is what glibc's postinstall leaves: a locale-archive with
+    # only en_US.UTF-8 and $LANG — no C.utf8. Ansible's apt module picks C.utf8
+    # (system `locale -a` lists it) and setlocale()s it under brew's glibc, so
+    # it fails with "unsupported locale setting". Keep the archive and link in
+    # the system C.utf8 alongside it.
+    if [ -d "$brew_locale" ] && [ -n "$(ls -A "$brew_locale" 2>/dev/null)" ]; then
+        if [ ! -e "$brew_locale/C.utf8" ] && [ -d /usr/lib/locale/C.utf8 ] \
+            && ln -s /usr/lib/locale/C.utf8 "$brew_locale/C.utf8" 2>/dev/null; then
+            echo "Linked Homebrew glibc C.utf8 locale -> /usr/lib/locale/C.utf8"
+        fi
+        return 0
+    fi
+    # An empty dir is what `brew upgrade glibc` leaves behind (and `-e` alone
+    # treats it as done). Replace it with a link to the system locale data.
     [ -d "$brew_locale" ] && rm -rf "$brew_locale"         # empty, just checked
     if ln -s /usr/lib/locale "$brew_locale" 2>/dev/null; then
         echo "Linked Homebrew glibc locale dir -> /usr/lib/locale"
