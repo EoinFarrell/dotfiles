@@ -44,6 +44,22 @@
   environment:
     HOMEBREW_NO_AUTO_UPDATE: "1"
 
+# Homebrew 7+ refuses to load formulae/casks from a non-official tap until it
+# is trusted ("Refusing to load ... from untrusted tap"), including the cask
+# probe community.general.homebrew does for every name. The taps in
+# homebrew_taps are the ones this repo deliberately depends on, so trust them.
+- name: Trust Homebrew taps
+  ansible.builtin.shell: |
+    if brew trust --json v1 | grep -q '"{{ item }}"'; then
+      exit 0
+    fi
+    brew trust --tap {{ item }} && echo trusted
+  loop: "{{ homebrew_taps }}"
+  register: tap_trust
+  changed_when: "'trusted' in tap_trust.stdout"
+  environment:
+    HOMEBREW_NO_AUTO_UPDATE: "1"
+
 - name: Install tapped Homebrew packages
   community.general.homebrew:
     name: "{{ homebrew_tap_packages }}"
