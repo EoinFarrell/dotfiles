@@ -7,3 +7,5 @@ elif [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
 fi
 
 source ~/Code/personal/dotfiles/zsh/functions.sh
+# Hermes Agent command
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
