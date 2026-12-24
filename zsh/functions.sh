@@ -81,7 +81,13 @@ _ansibleProvision() {
     local _pw _try
     for _try in 1 2 3; do
         printf '[sudo] password for provisioning: ' >&2
-        IFS= read -rs _pw
+        # zsh's `read -s` still echoes here, so switch echo off with stty.
+        # The subshell's trap turns it back on even after a Ctrl-C.
+        _pw=$(
+            trap 'stty echo 2>/dev/null' EXIT INT TERM
+            stty -echo 2>/dev/null
+            IFS= read -r _p && printf '%s' "$_p"
+        )
         printf '\n' >&2
         if printf '%s\n' "$_pw" | sudo -S -k -v 2>/dev/null; then
             break
