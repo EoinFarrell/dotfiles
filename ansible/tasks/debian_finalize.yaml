@@ -9,9 +9,23 @@
     get_checksum: no
   register: reboot_required_file
 
-- name: Reboot the server (if required).
-  ansible.builtin.reboot:
-  when: reboot_required_file.stat.exists == true
+# Provisioning always runs with --connection=local, and ansible.builtin.reboot
+# refuses to reboot the control node (and rebooting mid-run would kill the
+# playbook anyway). Tell the user instead of rebooting.
+- name: Read packages that need a reboot
+  ansible.builtin.slurp:
+    src: /var/run/reboot-required.pkgs
+  register: reboot_required_pkgs
+  failed_when: false
+  when: reboot_required_file.stat.exists
+
+- name: Warn that a reboot is required
+  ansible.builtin.debug:
+    msg: >-
+      Reboot required to finish updates
+      ({{ (reboot_required_pkgs.content | default('') | b64decode).split() | join(', ') or 'see /var/run/reboot-required' }}).
+      Reboot when convenient.
+  when: reboot_required_file.stat.exists
 
 - name: Remove dependencies that are no longer required.
   ansible.builtin.apt:
