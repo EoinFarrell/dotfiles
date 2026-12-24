@@ -13,11 +13,14 @@
 	autoSetupRemote = true
 
 [credential "https://github.com"]
-    helper =
-    helper = !gh auth git-credential 2>/dev/null || true
+	helper =
+	# Function wrapper: git appends the action (get/store/erase) to the
+	# command, which must reach gh, not `true`. No absolute path so the
+	# same file works with Linuxbrew and macOS Homebrew.
+	helper = "!f() { gh auth git-credential \"$@\" 2>/dev/null || true; }; f"
 [credential "https://gist.github.com"]
-    helper =
-    helper = !gh auth git-credential 2>/dev/null || true
+	helper =
+	helper = "!f() { gh auth git-credential \"$@\" 2>/dev/null || true; }; f"
 
 # UI Options
 [interactive]
